@@ -47,7 +47,7 @@ class Container(object):
     # Calculate score based on given heuristic function
     def heuristic_score(self, item: Item, centroid, method):
         # Small constant used in heuristic function calculations
-        c = 0.5
+        c = 1.0
         # item.position is just the coordinate closest to the origin of the object frame
         # Need to calculate the position of object's centroid relative to the object's origin
         # Then add them together to get the actual centroid of the object in the container
@@ -156,7 +156,7 @@ class Container(object):
         stable_attitudes = item.planar_stable_attitude(step_width)
 
         t2 = time.time()
-        print("find state attitudes: ", t2 - t1)
+        # print("find state attitudes: ", t2 - t1)
 
         # for att in stable_attitudes:
         #     print(att)
@@ -192,7 +192,7 @@ class Container(object):
                     if self.add_item_topdown(item, x, y):
                         # If current position can fit in the container
                         # Calculate score for current position
-                        score = self.heuristic_score(item, centroid, "DBLF")
+                        score = self.heuristic_score(item, centroid, "HM")
 
                         curr_position = item.position
                         curr_transform = Transform(curr_position, curr_attitude)
@@ -205,7 +205,7 @@ class Container(object):
                         continue
 
             t4 = time.time()
-            print("try number {} yaw in this attitude: {}".format(attCnt, t4 - t3))
+            # print("try number {} yaw in this attitude: {}".format(attCnt, t4 - t3))
             attCnt += 1
 
         # Remove score, only keep transform
@@ -223,21 +223,25 @@ class Container(object):
     def get_placed_items(self):
         return self.placed_items
 
-    def check_stability_with_candidate(self, candidate_item, mass=1.0, mu=0.5):
-        items = self.placed_items + [candidate_item]
-        key_full = items_state_key(items)
-        key_placed = items_state_key(self.placed_items)
-        cached_contacts = self._stability_cache.get(key_placed, None)
-        result = stability_checker.check_stability(
-            items, mass=mass, mu=mu, plot=False, verbose=True, container_size=self.box_size, cached_contacts=cached_contacts
-        )
-        # Cache contacts for both this full configuration and the placed items after every check
-        if hasattr(result, 'contacts'):
-            self._stability_cache[key_full] = result.contacts
-            self._stability_cache[key_placed] = result.contacts
-        elif isinstance(result, dict) and 'contacts' in result:
-            self._stability_cache[key_full] = result['contacts']
-            self._stability_cache[key_placed] = result['contacts']
-        return result
+    def check_stability_with_candidate(self, candidate_item, mass=1.0, mu=0.5, plot=False):
+        try:
+            items = self.placed_items + [candidate_item]
+            key_full = items_state_key(items)
+            key_placed = items_state_key(self.placed_items)
+            cached_contacts = self._stability_cache.get(key_placed, None)
+            result = stability_checker.check_stability(
+                items, mass=mass, mu=mu, plot=plot, verbose=False, container_size=self.box_size, cached_contacts=cached_contacts
+            )
+            # Cache contacts for both this full configuration and the placed items after every check
+            if hasattr(result, 'contacts'):
+                self._stability_cache[key_full] = result.contacts
+                self._stability_cache[key_placed] = result.contacts
+            elif isinstance(result, dict) and 'contacts' in result:
+                self._stability_cache[key_full] = result['contacts']
+                self._stability_cache[key_placed] = result['contacts']
+            return result
+        except Exception as e:
+            print(f"Stability check failed: {e}")
+            return False
 
 

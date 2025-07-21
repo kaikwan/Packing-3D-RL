@@ -88,6 +88,13 @@ def _pyramid_dirs(n):
     ang = np.linspace(0, 2 * np.pi, n, endpoint=False)
     return np.c_[np.cos(ang), np.sin(ang)]
 
+class ResultObj:
+    def __init__(self, stable, contacts):
+        self.stable = stable
+        self.contacts = contacts
+    def __bool__(self):
+        return self.stable
+
 def check_stability(items: List[Item], grid: float = 0.015, pyramid_facets: int = 4, g: Vec3 = (0, 0, -9.81), mu: float = 0.5, mass: float = 1.0, verbose: bool = False, plot: bool = True, container_size: Tuple[int, int, int] = None, cached_contacts=None) -> bool:
     # If cached_contacts is provided, use them for the placed items
     if cached_contacts is not None:
@@ -106,6 +113,18 @@ def check_stability(items: List[Item], grid: float = 0.015, pyramid_facets: int 
     else:
         contacts = _generate_contacts(items, grid=grid, mu=mu)
         contacts = _cluster_contacts(contacts, grid)
+    # Limit number of contacts to 1000: always include all ground contacts, fill up to 1000 with others
+    MAX_CONTACTS = 1000
+    ground_contacts = [ct for ct in contacts if ct['A'] == -1]
+    other_contacts = [ct for ct in contacts if ct['A'] != -1]
+    import random
+    if len(ground_contacts) >= MAX_CONTACTS:
+        contacts = random.sample(ground_contacts, MAX_CONTACTS)
+    else:
+        n_needed = MAX_CONTACTS - len(ground_contacts)
+        if len(other_contacts) > n_needed:
+            other_contacts = random.sample(other_contacts, n_needed)
+        contacts = ground_contacts + other_contacts
     K = len(contacts)
     if K == 0:
         return False
@@ -184,9 +203,8 @@ def check_stability(items: List[Item], grid: float = 0.015, pyramid_facets: int 
     del f_n, f_t, f_dot, mu_f_n
     del constraints
     del dir3, dirs, R, t1s, t2s, up_vecs
-    del contacts
     gc.collect()
-    return stable
+    return ResultObj(stable, contacts)
     
 
 def plot_scene(items: List[Item], contacts, forces_dict, stable, force_scale: float = 0.01, figsize: Tuple[float, float] = (12, 8), container_size: Tuple[int, int, int] = None):
