@@ -243,11 +243,12 @@ class Geometry(object):
 
 class Item(object):
 
-    def __init__(self, cube, position: Position = Position(), 
+    def __init__(self, cube, asset_path, position: Position = Position(), 
                     attitude: Attitude = Attitude()):
         self.init_geometry = Geometry(cube)
         self.curr_geometry = Geometry(cube)
 
+        self.asset_path = asset_path
         self.position = position
         self.attitude = attitude
         self.heightmap_topdown = None
@@ -307,3 +308,7 @@ class Item(object):
             stable_attitudes.append(attitude_score.attitude)
         
         return stable_attitudes
+    
+    def __repr__(self):
+        return "<Item:\n  position={}\n  attitude={}\n  asset_path={}\n>" \
+                .format(self.position, self.attitude, self.asset_path)

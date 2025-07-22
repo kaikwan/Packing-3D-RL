@@ -220,9 +220,6 @@ class Container(object):
         
         return stable_transforms
 
-    def get_placed_items(self):
-        return self.placed_items
-
     def check_stability_with_candidate(self, candidate_item, mass=1.0, mu=0.5, plot=False):
         try:
             items = self.placed_items + [candidate_item]
