@@ -243,8 +243,13 @@ class Geometry(object):
 
 class Item(object):
 
-    def __init__(self, cube, position: Position = Position(), 
-                    attitude: Attitude = Attitude()):
+    def __init__(
+        self,
+        cube,
+        position: Position = Position(),
+        attitude: Attitude = Attitude(),
+        obj_id: int | None = None,
+    ):
         self.init_geometry = Geometry(cube)
         self.curr_geometry = Geometry(cube)
 
@@ -252,6 +257,7 @@ class Item(object):
         self.attitude = attitude
         self.heightmap_topdown = None
         self.heightmap_bottomup = None
+        self.obj_id = obj_id
     
     # Calculate the two heightmaps
     def calc_heightmap(self):

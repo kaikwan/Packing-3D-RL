@@ -19,6 +19,8 @@ class Container(object):
         self.geometry = Geometry(np.zeros(tuple(box_size)))
         # Calculate heightmap
         self.heightmap = self.geometry.heightmap_topdown()
+        # Track top-down semantic mask (object IDs per pixel)
+        self.semantic_mask = np.full((self.geometry.x_size, self.geometry.y_size), -1, dtype=np.int32)
         # Current number of objects placed (for distinguishing with different colors)
         self.number = 0
 
@@ -27,6 +29,7 @@ class Container(object):
     def clear(self):
         self.geometry = Geometry(np.zeros(tuple(self.box_size)))
         self.heightmap = self.geometry.heightmap_topdown()
+        self.semantic_mask = np.full((self.geometry.x_size, self.geometry.y_size), -1, dtype=np.int32)
         self.number = 0
 
     
@@ -69,12 +72,44 @@ class Container(object):
             return -1
 
 
-    def add_item(self, item: Item):
+    def add_item(self, item: Item, update_semantic_mask: bool = False):
         self.number += 1
         # Calculate new point cloud model
         self.geometry.add(item.curr_geometry, item.position, self.number)
         # Recalculate heightmap
         self.heightmap = self.geometry.heightmap_topdown()
+        # Update semantic mask incrementally
+        if update_semantic_mask:
+            semantic_id = getattr(item, "obj_id", None)
+            self._update_semantic_mask_for_item(item, semantic_id)
+
+    def _update_semantic_mask_for_item(self, item: Item, semantic_id: int):
+        """Update the semantic mask with the newly added item's ID only where it's the highest."""
+        if semantic_id is None:
+            raise ValueError("Semantic ID is required for updating semantic mask")
+        
+        item_heightmap = item.curr_geometry.heightmap_topdown()
+        x0 = item.position.x
+        y0 = item.position.y
+        z0 = item.position.z  # Item's base z-coordinate
+
+        for i in range(item.curr_geometry.x_size):
+            xi = x0 + i
+            if xi < 0 or xi >= self.geometry.x_size:
+                continue
+            for j in range(item.curr_geometry.y_size):
+                if item_heightmap[i][j] <= 0:
+                    continue
+                yj = y0 + j
+                if yj < 0 or yj >= self.geometry.y_size:
+                    continue
+                
+                # Calculate the actual top height of this item at this position
+                item_top_z = z0 + item_heightmap[i][j]
+                
+                # Only update if this item is the highest at this position
+                if item_top_z >= self.heightmap[xi][yj]:
+                    self.semantic_mask[xi][yj] = semantic_id
 
 
     def add_item_topdown(self, item: Item, x, y):
